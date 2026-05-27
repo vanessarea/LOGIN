@@ -1,0 +1,14 @@
+{% extends "layout.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+  <div class="text-center mb-4">
+    <h3>Bienvenido</h3>
+    <p class="text-muted">Has iniciado sesión como <strong>{{ email }}</strong>.</p>
+  </div>
+  <p>Este espacio está protegido. Cierra sesión cuando termines.</p>
+  <div class="d-grid gap-2 mt-4">
+    <a href="{{ url_for('logout') }}" class="btn btn-outline-secondary">Cerrar sesión</a>
+  </div>
+{% endblock %}

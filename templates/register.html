@@ -1,0 +1,35 @@
+{% extends "layout.html" %}
+
+{% block title %}Crear cuenta{% endblock %}
+
+{% block content %}
+  <form method="POST" action="{{ url_for('register') }}" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="mb-3">
+      {{ form.email.label(class_="form-label") }}
+      {{ form.email(class_="form-control", placeholder="usuario@ejemplo.com") }}
+      {% if form.email.errors %}
+        <div class="form-text text-danger">{{ form.email.errors[0] }}</div>
+      {% endif %}
+    </div>
+    <div class="mb-3">
+      {{ form.password.label(class_="form-label") }}
+      {{ form.password(class_="form-control", placeholder="Contraseña segura") }}
+      {% if form.password.errors %}
+        <div class="form-text text-danger">{{ form.password.errors[0] }}</div>
+      {% endif %}
+    </div>
+    <div class="mb-3">
+      {{ form.confirm_password.label(class_="form-label") }}
+      {{ form.confirm_password(class_="form-control", placeholder="Repite la contraseña") }}
+      {% if form.confirm_password.errors %}
+        <div class="form-text text-danger">{{ form.confirm_password.errors[0] }}</div>
+      {% endif %}
+    </div>
+    <div class="mb-4">
+      <div class="g-recaptcha" data-sitekey="{{ site_key }}"></div>
+    </div>
+    <button type="submit" class="btn btn-success w-100">Crear cuenta</button>
+  </form>
+  <p class="mt-3 text-center text-muted">¿Ya tienes cuenta? <a href="{{ url_for('login') }}">Inicia sesión</a></p>
+{% endblock %}
