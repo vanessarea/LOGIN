@@ -140,6 +140,10 @@ def hash_token(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
 
+def normalize_email(value: str) -> str:
+    return value.lower().strip()
+
+
 def verify_recaptcha(response_token: str) -> dict:
     if not response_token:
         return {"success": False, "error-codes": ["missing-input-response"]}
@@ -158,13 +162,13 @@ def verify_recaptcha(response_token: str) -> dict:
 
 
 def get_user_by_email(email: str):
-    return execute_query("SELECT * FROM users WHERE email = ?", (email.lower().strip(),)).fetchone()
+    return execute_query("SELECT * FROM users WHERE email = ?", (normalize_email(email),)).fetchone()
 
 
 def create_user(email: str, password: str):
     execute_query(
         "INSERT INTO users (email, password_hash) VALUES (?, ?)",
-        (email.lower().strip(), generate_password_hash(password)),
+        (normalize_email(email), generate_password_hash(password)),
         commit=True,
     )
 
@@ -218,6 +222,14 @@ def render_auth_template(template_name: str, form, **context):
     return render_template(template_name, form=form, site_key=RECAPTCHA_SITE_KEY, **context)
 
 
+def require_recaptcha() -> bool:
+    result = verify_recaptcha(request.form.get("g-recaptcha-response", ""))
+    if not result.get("success"):
+        flash("Error en reCAPTCHA. Por favor inténtalo nuevamente.", "error")
+        return False
+    return True
+
+
 @app.route("/", methods=["GET", "POST"])
 def login():
     if session.get("user_email"):
@@ -225,9 +237,7 @@ def login():
 
     form = LoginForm()
     if form.validate_on_submit():
-        recaptcha_result = verify_recaptcha(request.form.get("g-recaptcha-response", ""))
-        if not recaptcha_result.get("success"):
-            flash("Error en reCAPTCHA. Por favor inténtalo nuevamente.", "error")
+        if not require_recaptcha():
             return render_auth_template("login.html", form)
 
         user = get_user_by_email(form.email.data)
@@ -265,12 +275,10 @@ def register():
 
     form = RegisterForm()
     if form.validate_on_submit():
-        recaptcha_result = verify_recaptcha(request.form.get("g-recaptcha-response", ""))
-        if not recaptcha_result.get("success"):
-            flash("Error en reCAPTCHA. Por favor inténtalo nuevamente.", "error")
+        if not require_recaptcha():
             return render_auth_template("register.html", form)
 
-        email = form.email.data.lower().strip()
+        email = normalize_email(form.email.data)
         if get_user_by_email(email):
             flash("Ya existe una cuenta con ese correo.", "error")
             return render_auth_template("register.html", form)
@@ -290,6 +298,9 @@ def forgot_password():
     form = ForgotPasswordForm()
     reset_link = None
     if form.validate_on_submit():
+        if not require_recaptcha():
+            return render_auth_template("forgot_password.html", form, reset_link=reset_link)
+
         user = get_user_by_email(form.email.data)
         if user:
             reset_link = url_for("reset_password", token=create_reset_token(user["id"]), _external=True)
@@ -312,6 +323,9 @@ def reset_password(token):
 
     form = ResetPasswordForm()
     if form.validate_on_submit():
+        if not require_recaptcha():
+            return render_auth_template("reset_password.html", form, token=token)
+
         update_user(
             user["id"],
             password_hash=generate_password_hash(form.password.data),
